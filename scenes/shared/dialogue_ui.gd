@@ -9,7 +9,7 @@ extends CanvasLayer
 ## Both typewrite, then wait for [E] / Space / click.
 
 const FONT_PATH := "res://art/fonts/PixelifySans.ttf"
-const FONT_SIZE := 16
+const FONT_SIZE := 24
 const CHARS_PER_SEC := 38.0
 const SAY_BG := Color(0.04, 0.04, 0.05, 0.88)
 const THINK_BG := Color(0.04, 0.05, 0.07, 0.6)
@@ -53,19 +53,19 @@ func _load_pixel_font(path: String) -> Font:
 func _build() -> void:
 	_box = PanelContainer.new()
 	_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_box.offset_left = -200
-	_box.offset_right = 200
-	_box.offset_top = -76
-	_box.offset_bottom = -12
+	_box.offset_left = -300
+	_box.offset_right = 300
+	_box.offset_top = -114
+	_box.offset_bottom = -18
 	_box_style = StyleBoxFlat.new()
 	_box_style.bg_color = SAY_BG
-	_box_style.set_corner_radius_all(8)
+	_box_style.set_corner_radius_all(12)
 	_box_style.corner_detail = 3
 	_box_style.anti_aliasing = false
-	_box_style.content_margin_left = 18
-	_box_style.content_margin_right = 18
-	_box_style.content_margin_top = 8
-	_box_style.content_margin_bottom = 8
+	_box_style.content_margin_left = 27
+	_box_style.content_margin_right = 27
+	_box_style.content_margin_top = 12
+	_box_style.content_margin_bottom = 12
 	_box.add_theme_stylebox_override("panel", _box_style)
 	_box.visible = false
 	add_child(_box)
@@ -90,9 +90,9 @@ func _build() -> void:
 
 	_prompt = Label.new()
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_prompt.offset_left = -220
-	_prompt.offset_right = -12
-	_prompt.offset_top = 8
+	_prompt.offset_left = -330
+	_prompt.offset_right = -18
+	_prompt.offset_top = 12
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_prompt.add_theme_font_override("font", _font)
 	_prompt.add_theme_font_size_override("font_size", FONT_SIZE)
@@ -118,12 +118,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Spoken out loud. The speaker argument is kept for later scenes (sound, camera), not shown.
 func say(_speaker: String, line: String) -> void:
-	await _show("\u201c%s\u201d" % line.to_upper(), false)
+	await _show("\u201c%s\u201d" % line, false)
 
 
 ## Inner thought.
 func think(_speaker: String, line: String) -> void:
-	await _show(line.to_upper(), true)
+	await _show(line, true)
 
 
 func _show(line: String, thought: bool) -> void:
@@ -152,4 +152,4 @@ func _show(line: String, thought: bool) -> void:
 
 
 func prompt(text: String) -> void:
-	_prompt.text = text.to_upper()
+	_prompt.text = text
