@@ -10,6 +10,14 @@ extends Node3D
 const TEX := "res://art/environment/cemetery/"
 const PX_PER_M := 16.0
 
+## Building the whole set (about 100 CSG headstones, trees, grass) inside the editor
+## is heavy enough to freeze it, so the editor preview is off unless you tick this.
+@export var preview_in_editor := false:
+	set(v):
+		preview_in_editor = v
+		if is_inside_tree():
+			rebuild()
+
 @export var seed_value: int = 7:
 	set(v):
 		seed_value = v
@@ -32,6 +40,8 @@ func _ready() -> void:
 func rebuild() -> void:
 	for c in get_children():
 		c.queue_free()
+	if Engine.is_editor_hint() and not preview_in_editor:
+		return
 	_rng.seed = seed_value
 	_trees.clear()
 	_make_materials()
@@ -54,6 +64,8 @@ func gust(strength: float = 1.0) -> void:
 
 
 func _process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
 	_time += delta
 	var sway := 0.01 + _gust * 0.07
 	var k := 0
