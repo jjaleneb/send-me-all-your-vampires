@@ -286,3 +286,8 @@ func _reunion() -> void:
 	await ui.think("Jayden", "One week. Then I'll go see Jason.")
 	GameState.set_flag(&"ch1_ranch_done")
 	finished.emit()
+	# end of the playable slice for now: save and return to the title
+	await get_tree().create_timer(1.2).timeout
+	GameState.current_scene = "res://scenes/ch1/ranch.tscn"
+	GameState.save_game()
+	SceneChanger.go("res://scenes/title.tscn", false)

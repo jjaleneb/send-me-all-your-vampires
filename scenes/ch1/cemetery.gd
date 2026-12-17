@@ -83,6 +83,8 @@ func _second_try() -> void:
 	step = Step.DONE
 	GameState.set_flag(&"ch1_cemetery_visited")
 	finished.emit()
+	await get_tree().create_timer(1.2).timeout
+	SceneChanger.go("res://scenes/ch1/ranch.tscn")
 
 
 func _blow_out(strength: float) -> void:
