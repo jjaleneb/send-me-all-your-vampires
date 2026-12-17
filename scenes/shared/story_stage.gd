@@ -9,11 +9,21 @@ extends Node
 ##       await player_walk_to(420)                   hand control to the player
 ##       go("res://scenes/ch1/next.tscn")            fade to the next scene
 ## Renders at 480x270 and scales up with sharp pixels.
+## Locations are lit 3D sets (scenes/ch1/sets_ch1.gd) drawn behind the 2D actors:
+##   build_set("diner")   in _setup() or inside new_set()
+## The 3D camera is lined up so the actors' plane shows PPM pixels per meter.
 
 const DIALOGUE_UI := preload("res://scenes/shared/dialogue_ui.gd")
 const PH := "res://art/placeholder/"
 const VIEW := Vector2i(480, 270)
 const WALK_SPEED := 70.0
+const SET_KIT := preload("res://scenes/shared/set_kit.gd")
+const SETS := preload("res://scenes/ch1/sets_ch1.gd")
+const PALETTE := preload("res://art/shaders/pixel_palette.gdshader")
+const OUTLINE := preload("res://art/shaders/pixel_outline.gdshader")
+const PPM := 36.0
+const FOV := 40.0
+const EYE_Y := 1.6
 
 var ground_y := 226
 var world_w := VIEW.x
@@ -24,6 +34,8 @@ var actors := {}
 var marker: Polygon2D
 var follow: Sprite2D = null
 var tint: CanvasModulate
+var cam3d: Camera3D
+var screen: SubViewportContainer
 
 var _player: Sprite2D = null
 var _player_target := INF
@@ -65,9 +77,17 @@ func _build_view() -> void:
 	box.stretch_shrink = 2
 	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var pal := ShaderMaterial.new()
+	pal.shader = PALETTE
+	pal.set_shader_parameter("levels", 24.0)
+	pal.set_shader_parameter("dither_strength", 0.0)
+	pal.set_shader_parameter("saturation", 0.95)
+	box.material = pal
 	add_child(box)
+	screen = box
 	view = SubViewport.new()
 	view.size = VIEW
+	view.own_world_3d = true
 	view.snap_2d_transforms_to_pixel = true
 	view.snap_2d_vertices_to_pixel = true
 	view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
@@ -79,6 +99,71 @@ func _build_view() -> void:
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 4.0
 	view.add_child(cam)
+	_build_cam3d()
+
+
+## Straight-ahead camera with a shifted frustum (like a tilt-shift lens), so the
+## ground line lands on ground_y and nothing keystones.
+func _build_cam3d() -> void:
+	cam3d = Camera3D.new()
+	var dist := (VIEW.y * 0.5 / PPM) / tan(deg_to_rad(FOV * 0.5))
+	var center_y := (ground_y - VIEW.y * 0.5) / PPM
+	var near := 0.05
+	var size := 2.0 * near * tan(deg_to_rad(FOV * 0.5))
+	cam3d.set_frustum(size, Vector2(0, (center_y - EYE_Y) * near / dist), near, 200.0)
+	cam3d.far = 600.0
+	cam3d.position = Vector3(VIEW.x * 0.5 / PPM, EYE_Y, dist)
+	cam3d.current = true
+	view.add_child(cam3d)
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	var om := ShaderMaterial.new()
+	om.shader = OUTLINE
+	om.set_shader_parameter("edge_ratio", 0.12)
+	om.set_shader_parameter("darkness", 0.4)
+	om.set_shader_parameter("line_tint", Color(0.08, 0.09, 0.1))
+	qm.material = om
+	q.mesh = qm
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.extra_cull_margin = 16384.0
+	cam3d.add_child(q)
+
+
+## Build a location from sets_ch1.gd. Returns anything the set marked (e.g. "car").
+func build_set(set_name: String) -> Dictionary:
+	var r := Node3D.new()
+	r.name = "Set_" + set_name
+	r.add_to_group("set")
+	view.add_child(r)
+	var k := SET_KIT.new(r, hash(set_name))
+	var sets := SETS.new()
+	sets.call(set_name, k)
+	world_w = k.width_px
+	tint.color = k.tint
+	if k.vignette > 0.0:
+		_top_shade(k.vignette)
+	return sets.marks
+
+
+## Dark fade down from the top of the frame, under the actors.
+func _top_shade(strength: float) -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, strength))
+	g.set_color(1, Color(0, 0, 0, 0))
+	g.add_point(0.55, Color(0, 0, 0, strength * 0.45))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 128
+	var r := TextureRect.new()
+	r.texture = gt
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.size = Vector2(VIEW.x + 64, 150)
+	r.position = Vector2(-VIEW.x * 0.5 - 32, -VIEW.y * 0.5)
+	r.add_to_group("set")
+	cam.add_child(r)  # rides with the camera; drawn before the actors
 
 
 ## A background image. scroll < 1 moves slower than the camera (parallax).
@@ -158,11 +243,11 @@ func rain(amount := 240, alpha := 0.4) -> void:
 
 ## Warm amber look for memories.
 func flashback_grade() -> void:
-	tint.color = Color(1.0, 0.86, 0.7)
+	screen.modulate = Color(1.0, 0.88, 0.74)
 
 
 func night_grade() -> void:
-	tint.color = Color(0.78, 0.84, 0.95)
+	screen.modulate = Color(0.92, 0.95, 1.0)
 
 
 # ---------- camera ----------
@@ -203,6 +288,7 @@ func _process(delta: float) -> void:
 			_arrived.emit()
 	if follow:
 		cam.position = Vector2(clampf(follow.position.x + 40, VIEW.x * 0.5, world_w - VIEW.x * 0.5), VIEW.y * 0.5)
+	cam3d.position.x = cam.get_screen_center_position().x / PPM
 
 
 # ---------- beats ----------
