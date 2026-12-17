@@ -1,0 +1,354 @@
+extends Node
+## Base for every 2D story scene. A scene script extends this file, then:
+##   _setup() - place backgrounds and actors
+##   _play()  - the scene itself, written as a list of beats:
+##       await say("Mike", "We're closed.")          spoken out loud
+##       await narrate("He swings around...")        narration / inner voice
+##       await walk("Mike", 300, 1.0)                walk an actor to x
+##       await press("[E]  tighten the bolt")        wait for the player
+##       await player_walk_to(420)                   hand control to the player
+##       go("res://scenes/ch1/next.tscn")            fade to the next scene
+## Renders at 480x270 and scales up with sharp pixels.
+
+const DIALOGUE_UI := preload("res://scenes/shared/dialogue_ui.gd")
+const PH := "res://art/placeholder/"
+const VIEW := Vector2i(480, 270)
+const WALK_SPEED := 70.0
+
+var ground_y := 226
+var world_w := VIEW.x
+var view: SubViewport
+var cam: Camera2D
+var ui
+var actors := {}
+var marker: Polygon2D
+var follow: Sprite2D = null
+var tint: CanvasModulate
+
+var _player: Sprite2D = null
+var _player_target := INF
+var _walk_time := 0.0
+signal _arrived
+
+
+func _ready() -> void:
+	_build_view()
+	ui = DIALOGUE_UI.new()
+	add_child(ui)
+	ui.speaking.connect(_on_speaking)
+	_setup()
+	_build_marker()
+	_center_camera()
+	await get_tree().process_frame
+	await _play()
+
+
+func _setup() -> void:
+	pass
+
+
+func _play() -> void:
+	pass
+
+
+# ---------- building ----------
+
+func tex(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		return load(path)
+	return ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path(path)))
+
+
+func _build_view() -> void:
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.stretch_shrink = 2
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(box)
+	view = SubViewport.new()
+	view.size = VIEW
+	view.snap_2d_transforms_to_pixel = true
+	view.snap_2d_vertices_to_pixel = true
+	view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	box.add_child(view)
+	tint = CanvasModulate.new()
+	tint.color = Color(0.94, 0.96, 0.98)
+	view.add_child(tint)
+	cam = Camera2D.new()
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 4.0
+	view.add_child(cam)
+
+
+## A background image. scroll < 1 moves slower than the camera (parallax).
+func backdrop(path: String, scroll := 1.0, repeat_w := 0) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex(path)
+	s.centered = false
+	if scroll == 1.0 and repeat_w == 0:
+		s.add_to_group("set")
+		view.add_child(s)
+		world_w = max(world_w, s.texture.get_width())
+		return s
+	var p := Parallax2D.new()
+	p.scroll_scale = Vector2(scroll, 1)
+	if repeat_w > 0:
+		p.repeat_size = Vector2(repeat_w, 0)
+		p.repeat_times = 4
+	p.add_child(s)
+	p.add_to_group("set")
+	view.add_child(p)
+	return s
+
+
+## A prop sprite with its top-left at pos.
+func prop(path: String, pos: Vector2) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex(path)
+	s.centered = false
+	s.position = pos
+	s.add_to_group("set")
+	view.add_child(s)
+	return s
+
+
+## A character placeholder standing on the ground at x. tex_name defaults to the name.
+func actor(name: String, x: float, face_left := false, tex_name := "") -> Sprite2D:
+	var s := Sprite2D.new()
+	var file := (tex_name if tex_name != "" else name.to_lower()) + ".png"
+	s.texture = tex(PH + file)
+	s.offset = Vector2(0, -32)
+	s.position = Vector2(x, ground_y)
+	s.flip_h = face_left
+	s.add_to_group("set")
+	view.add_child(s)
+	actors[name] = s
+	return s
+
+
+func _build_marker() -> void:
+	marker = Polygon2D.new()
+	marker.polygon = PackedVector2Array([Vector2(-3, 0), Vector2(3, 0), Vector2(0, 4)])
+	marker.color = Color(0.95, 0.95, 0.93)
+	marker.visible = false
+	view.add_child(marker)
+
+
+func rain(amount := 240, alpha := 0.4) -> void:
+	var p := GPUParticles2D.new()
+	p.amount = amount
+	p.lifetime = 0.9
+	p.preprocess = 1.0
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(VIEW.x * 0.7, 2, 0)
+	pm.direction = Vector3(0.15, 1, 0)
+	pm.spread = 1.0
+	pm.initial_velocity_min = 300.0
+	pm.initial_velocity_max = 340.0
+	pm.gravity = Vector3.ZERO
+	p.process_material = pm
+	var img := Image.create(1, 5, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.72, 0.8, 0.85, alpha))
+	p.texture = ImageTexture.create_from_image(img)
+	cam.add_child(p)
+	p.position = Vector2(0, -VIEW.y * 0.5 - 10)
+
+
+## Warm amber look for memories.
+func flashback_grade() -> void:
+	tint.color = Color(1.0, 0.86, 0.7)
+
+
+func night_grade() -> void:
+	tint.color = Color(0.78, 0.84, 0.95)
+
+
+# ---------- camera ----------
+
+func _center_camera() -> void:
+	cam.limit_left = 0
+	cam.limit_right = world_w
+	cam.limit_top = 0
+	cam.limit_bottom = VIEW.y
+	cam.position = Vector2(VIEW.x * 0.5, VIEW.y * 0.5)
+	cam.reset_smoothing()
+
+
+func pan_to(x: float) -> void:
+	follow = null
+	cam.position = Vector2(clampf(x, VIEW.x * 0.5, world_w - VIEW.x * 0.5), VIEW.y * 0.5)
+
+
+# ---------- per-frame ----------
+
+func _process(delta: float) -> void:
+	if marker and marker.visible and marker.has_meta("target"):
+		var t: Sprite2D = marker.get_meta("target")
+		marker.position = t.position + Vector2(0, -72 + roundf(sin(Time.get_ticks_msec() * 0.006)))
+	if _player:
+		var dir := Input.get_axis("move_left", "move_right")
+		if dir != 0.0:
+			ui.prompt("")
+			_player.position.x = clampf(_player.position.x + dir * WALK_SPEED * delta, 16, world_w - 16)
+			_player.flip_h = dir < 0
+			_walk_time += delta
+			_player.offset.y = -32 - (1 if fmod(_walk_time, 0.3) < 0.15 else 0)
+		else:
+			_player.offset.y = -32
+		if _player.position.x >= _player_target:
+			_player.offset.y = -32
+			_player = null
+			_arrived.emit()
+	if follow:
+		cam.position = Vector2(clampf(follow.position.x + 40, VIEW.x * 0.5, world_w - VIEW.x * 0.5), VIEW.y * 0.5)
+
+
+# ---------- beats ----------
+
+func say(name: String, line: String) -> void:
+	await ui.say(name, line)
+
+
+func narrate(line: String) -> void:
+	await ui.think("", line)
+
+
+func choose(options: Array) -> int:
+	return await ui.choose(options)
+
+
+func wait(secs: float) -> void:
+	await get_tree().create_timer(secs).timeout
+
+
+## Walk an actor to x and wait until they get there.
+func walk(name: String, x: float, secs := -1.0) -> void:
+	var t := walk_async(name, x, secs)
+	if t.is_running():
+		await t.finished
+
+
+## Start a walk without waiting. Await the returned tween later if needed.
+func walk_async(name: String, x: float, secs := -1.0) -> Tween:
+	var s: Sprite2D = actors[name]
+	if secs < 0.0:
+		secs = abs(x - s.position.x) / WALK_SPEED
+	s.flip_h = x < s.position.x
+	var t := create_tween()
+	t.tween_property(s, "position:x", x, max(secs, 0.01))
+	return t
+
+
+func face(name: String, left: bool) -> void:
+	actors[name].flip_h = left
+
+
+func hop(name: String, h := 5.0) -> void:
+	var s: Sprite2D = actors[name]
+	var t := create_tween()
+	t.tween_property(s, "position:y", ground_y - h, 0.12)
+	t.tween_property(s, "position:y", ground_y, 0.12)
+	await t.finished
+
+
+func show_actor(name: String, on := true) -> void:
+	actors[name].visible = on
+
+
+## Let the player walk the named actor right until x.
+func player_walk_to(name: String, x: float, hint := "[A] [D]  walk") -> void:
+	_player = actors[name]
+	_player_target = x
+	follow = _player
+	ui.prompt(hint)
+	await _arrived
+	ui.prompt("")
+
+
+## Wait for the player to press interact.
+func press(hint: String) -> void:
+	ui.prompt(hint)
+	while true:
+		await get_tree().process_frame
+		if Input.is_action_just_pressed("interact"):
+			break
+	ui.prompt("")
+
+
+## A centered card on black, e.g. a time skip.
+func card(text: String, secs := 2.5) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.modulate.a = 0.0
+	layer.add_child(bg)
+	var l := Label.new()
+	l.text = text
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", ui._font)
+	l.add_theme_font_size_override("font_size", 24)
+	l.add_theme_color_override("font_color", Color(0.85, 0.88, 0.9))
+	bg.add_child(l)
+	var t := create_tween()
+	t.tween_property(bg, "modulate:a", 1.0, 0.6)
+	t.tween_interval(secs)
+	t.tween_property(bg, "modulate:a", 0.0, 0.6)
+	await t.finished
+	layer.queue_free()
+
+
+## Fade to black, clear the location, build a new one with build.call(), fade back in.
+func new_set(build: Callable) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 15
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.modulate.a = 0.0
+	layer.add_child(bg)
+	var t := create_tween()
+	t.tween_property(bg, "modulate:a", 1.0, 0.6)
+	await t.finished
+	marker.visible = false
+	for n in get_tree().get_nodes_in_group("set"):
+		n.queue_free()
+	actors.clear()
+	world_w = VIEW.x
+	await get_tree().process_frame
+	build.call()
+	view.move_child(marker, -1)
+	_center_camera()
+	var t2 := create_tween()
+	t2.tween_property(bg, "modulate:a", 0.0, 0.6)
+	await t2.finished
+	layer.queue_free()
+
+
+## Lay an actor flat, for someone knocked down.
+func knock_down(name: String) -> void:
+	var s: Sprite2D = actors[name]
+	var t := create_tween()
+	t.tween_property(s, "rotation", -PI / 2 if not s.flip_h else PI / 2, 0.25)
+	t.parallel().tween_property(s, "position:y", ground_y - 6, 0.25)
+	await t.finished
+
+
+func go(path: String) -> void:
+	await wait(0.8)
+	SceneChanger.go(path)
+
+
+func _on_speaking(speaker: String, thought: bool) -> void:
+	if speaker == "" or thought or not actors.has(speaker) or not actors[speaker].visible:
+		marker.visible = false
+		return
+	marker.set_meta("target", actors[speaker])
+	marker.visible = true
