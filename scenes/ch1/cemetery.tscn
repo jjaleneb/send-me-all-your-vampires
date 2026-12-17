@@ -1,8 +1,10 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/ch1/cemetery.gd" id="1_cem"]
 [ext_resource type="Script" path="res://scenes/ch1/cemetery_builder.gd" id="2_set"]
 [ext_resource type="Texture2D" path="res://art/placeholder/jayden.png" id="3_jay"]
+[ext_resource type="Shader" path="res://art/shaders/pixel_palette.gdshader" id="4_pal"]
+[ext_resource type="Shader" path="res://art/shaders/pixel_outline.gdshader" id="5_out"]
 
 [sub_resource type="Environment" id="Environment_cem"]
 background_mode = 1
@@ -19,7 +21,7 @@ glow_intensity = 0.6
 glow_bloom = 0.06
 fog_enabled = true
 fog_light_color = Color(0.4, 0.46, 0.49, 1)
-fog_density = 0.012
+fog_density = 0.02
 fog_sky_affect = 1.0
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.01
@@ -29,11 +31,19 @@ adjustment_enabled = true
 adjustment_contrast = 1.05
 adjustment_saturation = 0.82
 
-[sub_resource type="CameraAttributesPractical" id="CamAttr_cem"]
-dof_blur_far_enabled = true
-dof_blur_far_distance = 14.0
-dof_blur_far_transition = 12.0
-dof_blur_amount = 0.05
+[sub_resource type="ShaderMaterial" id="Palette_mat"]
+shader = ExtResource("4_pal")
+shader_parameter/levels = 24.0
+shader_parameter/dither_strength = 0.0
+shader_parameter/saturation = 0.95
+
+[sub_resource type="ShaderMaterial" id="Outline_mat"]
+render_priority = 0
+shader = ExtResource("5_out")
+
+[sub_resource type="QuadMesh" id="Outline_quad"]
+material = SubResource("Outline_mat")
+size = Vector2(1, 1)
 
 [sub_resource type="BoxMesh" id="Ember_mesh"]
 size = Vector3(0.025, 0.025, 0.025)
@@ -50,7 +60,6 @@ script = ExtResource("1_cem")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_cem")
-camera_attributes = SubResource("CamAttr_cem")
 
 [node name="Overcast" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.95, 0.55, 0)
@@ -82,6 +91,30 @@ omni_range = 1.6
 mesh = SubResource("Ember_mesh")
 surface_material_override/0 = SubResource("Ember_mat")
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="PixelView" type="SubViewportContainer" parent="."]
+texture_filter = 1
+material = SubResource("Palette_mat")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+stretch = true
+stretch_shrink = 2
+
+[node name="SubViewport" type="SubViewport" parent="PixelView"]
+handle_input_locally = false
+msaa_3d = 0
+screen_space_aa = 0
+use_debanding = false
+size = Vector2i(480, 270)
+render_target_update_mode = 4
+
+[node name="Camera3D" type="Camera3D" parent="PixelView/SubViewport"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 1.55, 7.6)
 fov = 38.0
+
+[node name="Outline" type="MeshInstance3D" parent="PixelView/SubViewport/Camera3D"]
+extra_cull_margin = 16384.0
+cast_shadow = 0
+mesh = SubResource("Outline_quad")

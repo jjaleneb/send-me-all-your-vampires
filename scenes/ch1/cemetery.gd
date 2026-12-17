@@ -13,7 +13,7 @@ const PUSH_TIME := 30.0
 const DIALOGUE_UI := preload("res://scenes/shared/dialogue_ui.gd")
 
 @onready var builder: Node3D = $Set
-@onready var camera: Camera3D = $Camera3D
+@onready var camera: Camera3D = $PixelView/SubViewport/Camera3D
 @onready var jayden: Sprite3D = $Jayden
 @onready var flame: OmniLight3D = $Jayden/Flame
 @onready var flame_mesh: MeshInstance3D = $Jayden/Flame/Ember
