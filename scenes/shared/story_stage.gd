@@ -8,6 +8,12 @@ extends Node
 ##       await press("[E]  tighten the bolt")        wait for the player
 ##       await player_walk_to(420)                   hand control to the player
 ##       go("res://scenes/ch1/next.tscn")            fade to the next scene
+##   Player control:
+##       await explore("Jayden", [spot(300, "look at the photos", func(): ...), ...])
+##           free walking, [E] on spots; ends when an exit spot is used
+##       await timing("[E]  tighten it")              stop the marker in the zone
+##       await hold("[E]  hold to lean in", 1.2)       hold [E] until the bar fills
+##       await mash("[E]  pull", 8)                    tap [E] until the bar fills
 ## Renders at 480x270 and scales up with sharp pixels.
 ## Locations are lit 3D sets (scenes/ch1/sets_ch1.gd) drawn behind the 2D actors:
 ##   build_set("diner")   in _setup() or inside new_set()
@@ -38,6 +44,9 @@ var cam3d: Camera3D
 var screen: SubViewportContainer
 
 var _player: Sprite2D = null
+var _roam: Sprite2D = null
+var _spot_mark: Polygon2D
+var _mini: CanvasLayer
 var _player_target := INF
 var _walk_time := 0.0
 signal _arrived
@@ -237,6 +246,7 @@ func rain(amount := 240, alpha := 0.4) -> void:
 	var img := Image.create(1, 5, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.72, 0.8, 0.85, alpha))
 	p.texture = ImageTexture.create_from_image(img)
+	p.add_to_group("set")
 	cam.add_child(p)
 	p.position = Vector2(0, -VIEW.y * 0.5 - 10)
 
@@ -286,6 +296,8 @@ func _process(delta: float) -> void:
 			_player.offset.y = -32
 			_player = null
 			_arrived.emit()
+	if _roam:
+		_roam_step(delta)
 	if follow:
 		cam.position = Vector2(clampf(follow.position.x + 40, VIEW.x * 0.5, world_w - VIEW.x * 0.5), VIEW.y * 0.5)
 	cam3d.position.x = cam.get_screen_center_position().x / PPM
@@ -438,3 +450,225 @@ func _on_speaking(speaker: String, thought: bool) -> void:
 		return
 	marker.set_meta("target", actors[speaker])
 	marker.visible = true
+
+
+# ---------- player control ----------
+
+## A place the player can walk up to and press [E] on.
+## required: the exit stays hidden until it's done. exit: using it ends explore().
+## once: disappears after use.
+func spot(x: float, hint: String, action: Callable = Callable(), required := false, once := true, exit := false) -> Dictionary:
+	return {"x": x, "hint": hint, "action": action, "required": required, "once": once, "exit": exit, "done": false}
+
+
+func exit_spot(x: float, hint: String, action: Callable = Callable()) -> Dictionary:
+	return spot(x, hint, action, false, true, true)
+
+
+var _spots: Array = []
+var _near: Dictionary = {}
+var _busy := false
+signal _roam_done
+
+
+## Free walking left and right; [E] uses the nearest spot. Returns when an exit spot is used.
+func explore(name: String, spots: Array) -> void:
+	_spots = spots
+	_roam = actors[name]
+	follow = _roam
+	_busy = false
+	if SceneChanger.test_mode:  # automated playthrough: use every spot, then the exit
+		for sp in spots:
+			if not sp.exit:
+				_roam.position.x = sp.x
+				await _use(sp)
+		for sp in spots:
+			if sp.exit:
+				_roam.position.x = sp.x
+				await _use(sp)
+				break
+		_roam = null
+		return
+	if _spot_mark == null:
+		_spot_mark = Polygon2D.new()
+		_spot_mark.polygon = PackedVector2Array([Vector2(0, -4), Vector2(4, 0), Vector2(0, 4), Vector2(-4, 0)])
+		_spot_mark.color = Color(0.95, 0.9, 0.7)
+		view.add_child(_spot_mark)
+	view.move_child(_spot_mark, -1)
+	await _roam_done
+	_spot_mark.visible = false
+	ui.prompt("")
+	_roam = null
+
+
+func _spot_open(sp: Dictionary) -> bool:
+	if sp.done and sp.once:
+		return false
+	if sp.exit:
+		for o in _spots:
+			if o.required and not o.done:
+				return false
+	return true
+
+
+func _roam_step(delta: float) -> void:
+	if _busy:
+		return
+	var dir := Input.get_axis("move_left", "move_right")
+	if dir != 0.0:
+		_roam.position.x = clampf(_roam.position.x + dir * WALK_SPEED * delta, 12, world_w - 12)
+		_roam.flip_h = dir < 0
+		_walk_time += delta
+		_roam.offset.y = -32 - (1 if fmod(_walk_time, 0.3) < 0.15 else 0)
+	else:
+		_roam.offset.y = -32
+	_near = {}
+	var best := 26.0
+	for sp in _spots:
+		if _spot_open(sp) and absf(sp.x - _roam.position.x) < best:
+			best = absf(sp.x - _roam.position.x)
+			_near = sp
+	if _near.is_empty():
+		_spot_mark.visible = false
+		ui.prompt("[A] [D]  walk")
+	else:
+		_spot_mark.visible = true
+		_spot_mark.position = Vector2(_near.x, ground_y - 84 + roundf(sin(Time.get_ticks_msec() * 0.006) * 1.5))
+		ui.prompt("[E]  " + _near.hint)
+		if Input.is_action_just_pressed("interact"):
+			_use(_near)
+
+
+func _use(sp: Dictionary) -> void:
+	_busy = true
+	_roam.offset.y = -32
+	ui.prompt("")
+	if _spot_mark:
+		_spot_mark.visible = false
+	if sp.action.is_valid():
+		await sp.action.call()
+	sp.done = true
+	await get_tree().process_frame
+	_busy = false
+	if sp.exit:
+		_roam_done.emit()
+
+
+## Sit an actor down (lower them a little) or stand them up.
+func sit(name: String, on := true) -> void:
+	var s: Sprite2D = actors[name]
+	var t := create_tween()
+	t.tween_property(s, "position:y", float(ground_y) + (10.0 if on else 0.0), 0.2)
+	await t.finished
+
+
+# ---------- minigames ----------
+
+func _mini_panel(hint: String) -> Dictionary:
+	_mini = CanvasLayer.new()
+	_mini.layer = 12
+	add_child(_mini)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	root.position = Vector2(480 - 170, 70)
+	_mini.add_child(root)
+	var bg := ColorRect.new()
+	bg.color = Color(0.04, 0.04, 0.05, 0.88)
+	bg.size = Vector2(340, 58)
+	root.add_child(bg)
+	var l := Label.new()
+	l.text = hint
+	l.position = Vector2(0, 2)
+	l.size = Vector2(340, 24)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", ui._font)
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", Color(0.85, 0.87, 0.88))
+	root.add_child(l)
+	var track := ColorRect.new()
+	track.color = Color(0.2, 0.21, 0.23)
+	track.position = Vector2(16, 32)
+	track.size = Vector2(308, 14)
+	root.add_child(track)
+	return {"root": root, "track": track, "label": l}
+
+
+func _mini_close() -> void:
+	if _mini:
+		_mini.queue_free()
+		_mini = null
+
+
+## A marker sweeps back and forth; press [E] while it's in the zone.
+## Returns how many tries it took.
+func timing(hint: String, zone := 0.2, speed := 1.1) -> int:
+	var p := _mini_panel(hint)
+	var track: ColorRect = p.track
+	var z := ColorRect.new()
+	var z0 := randf_range(0.25, 0.75 - zone)
+	z.color = Color(0.45, 0.7, 0.5)
+	z.position = Vector2(z0 * track.size.x, 0)
+	z.size = Vector2(zone * track.size.x, track.size.y)
+	track.add_child(z)
+	var m := ColorRect.new()
+	m.color = Color(0.95, 0.93, 0.88)
+	m.size = Vector2(4, track.size.y + 6)
+	m.position.y = -3
+	track.add_child(m)
+	var t := 0.0
+	var tries := 0
+	await get_tree().create_timer(0.25).timeout
+	while true:
+		await get_tree().process_frame
+		t += get_process_delta_time() * speed
+		var u := pingpong(t, 1.0)
+		m.position.x = u * (track.size.x - 4)
+		if Input.is_action_just_pressed("interact"):
+			tries += 1
+			if u >= z0 and u <= z0 + zone:
+				z.color = Color(0.7, 0.95, 0.7)
+				await get_tree().create_timer(0.3).timeout
+				break
+			z.color = Color(0.85, 0.3, 0.3)
+			await get_tree().create_timer(0.35).timeout
+			z.color = Color(0.45, 0.7, 0.5)
+	_mini_close()
+	return tries
+
+
+## Hold [E] until the bar fills. Letting go drains it.
+func hold(hint: String, secs := 1.2) -> void:
+	var p := _mini_panel(hint)
+	var track: ColorRect = p.track
+	var bar := ColorRect.new()
+	bar.color = Color(0.9, 0.75, 0.45)
+	bar.size = Vector2(0, track.size.y)
+	track.add_child(bar)
+	var v := 0.0
+	while v < 1.0:
+		await get_tree().process_frame
+		var d := get_process_delta_time()
+		v = clampf(v + (d / secs if Input.is_action_pressed("interact") else -d * 0.4), 0.0, 1.0)
+		bar.size.x = v * track.size.x
+	await get_tree().create_timer(0.2).timeout
+	_mini_close()
+
+
+## Tap [E] n times (it drains slowly).
+func mash(hint: String, n := 8) -> void:
+	var p := _mini_panel(hint)
+	var track: ColorRect = p.track
+	var bar := ColorRect.new()
+	bar.color = Color(0.85, 0.5, 0.4)
+	bar.size = Vector2(0, track.size.y)
+	track.add_child(bar)
+	var v := 0.0
+	while v < 1.0:
+		await get_tree().process_frame
+		v = maxf(0.0, v - get_process_delta_time() * 0.12)
+		if Input.is_action_just_pressed("interact"):
+			v += 1.0 / n
+		bar.size.x = minf(v, 1.0) * track.size.x
+	await get_tree().create_timer(0.2).timeout
+	_mini_close()
+
