@@ -1,24 +1,41 @@
 extends "res://scenes/shared/story_stage.gd"
 ## Chapter 1: Rosie's.
+## New writing (not from the Chapter 1 text): the pie case and jukebox lines.
 
 func _setup() -> void:
 	night_grade()
 	build_set("diner")
-	actor("Jesse", 60)
-	actor("Sasha", 90)
-	actor("Aurora", 190, true)
-	actor("Jayden", 222, true)
+	actor("Aurora", 440, true)
+	actor("Jesse", 455, true)
+	actor("Sasha", 468, true)
+	actor("Jayden", 470, true)
 
 
 func _play() -> void:
+	walk_async("Aurora", 190, 2.6)
 	await narrate("They end up at Rosie's, a diner off 13th that stays open way too late and smells like burnt coffee and hash browns.")
+	sit("Aurora")
+	await walk("Jesse", 60, 2.0)
+	await sit("Jesse")
+	await walk("Sasha", 90, 1.8)
+	await sit("Sasha")
 	await narrate("Jesse slides into the booth first, which is a mistake, because Sasha slides in right after her, which leaves exactly one seat. Next to Aurora.")
 	await narrate("Jayden is pretty sure this was planned on a whiteboard somewhere.")
+	await explore("Jayden", [
+		spot(380, "look at the pie case", func():
+			await narrate("Three slices of something red. They've probably been there since Tuesday.")),
+		spot(300, "look at the jukebox", func():
+			await narrate("Nothing on it newer than 1989. She respects that.")),
+		exit_spot(222, "sit down next to Aurora", func():
+			face("Jayden", true)
+			await sit("Jayden")),
+	])
 	await narrate("She sits. The booth is one of those cracked red vinyl ones that sticks to the back of your legs, and there's maybe four inches between them.")
 	await narrate("It used to be less than one. Now it might as well be a mile,")
 	await narrate("and Jayden tells herself that's fine, she's an adult with a business and a mortgage on a car lift and everything, and adults can sit next to people.")
 	await narrate("Jesse orders for the whole table without asking, because Jesse is Jesse. Aurora orders tea. At a diner.")
 	await narrate("Jayden doesn't know anyone else on the planet who would order tea at a diner at ten at night, and she hates that it makes her want to smile.")
+	face("Aurora", false)
 	await say("Aurora", "So,")
 	await narrate("Aurora turns the mug around in her hands. She's picking at her nail polish under the table, it's blue, of course it's blue.")
 	await say("Aurora", "You moved back.")
@@ -26,9 +43,11 @@ func _play() -> void:
 	await narrate("Jayden repeats, nodding like an idiot.")
 	await say("Aurora", "From UCLA.")
 	await say("Jayden", "From UCLA.")
+	await walk("Sasha", 74, 0.3)
 	await narrate("Sasha snorts into her milkshake and drapes herself over Jesse's shoulder.")
 	await say("Sasha", "Wow, riveting. Rory, you should've heard her in the AV room, she was way more talkative when she was calling us horny.")
 	await say("Jayden", "You were being horny,")
+	await hop("Jesse", 3)
 	await say("Jesse", "She broke a girl's nose. Like, on the field. It was in the paper and everything.")
 	await narrate("Jesse announces it to the table, very helpfully, with her mouth full of pancake.")
 	await narrate("Jayden is going to kill her. She is actually, genuinely going to kill her,")
@@ -43,6 +62,8 @@ func _play() -> void:
 	await narrate("She doesn't. She shoves a fry in her mouth instead.")
 	await narrate("Jesse launches into a twenty minute rant about her podcast's download numbers (eleven, Jayden helped her count, four of them were Sasha),")
 	await narrate("and Jayden zones out until she feels a foot bump into hers under the table.")
+	hop("Jayden", 2)
+	await hop("Aurora", 2)
 	await say("Aurora", "Sorry")
 	await narrate("Aurora says it, and then she goes quiet. Too quiet.")
 	await narrate("Jayden follows her eyes down. She's wearing the red Converse. She didn't even think about it this morning, they were just the shoes by the door,")
@@ -52,9 +73,18 @@ func _play() -> void:
 	await narrate("and Jayden suddenly can't breathe right.")
 	await narrate("She tucks her feet back under the booth.")
 	await say("Sasha", "Anyway,")
+	await hop("Jesse", 3)
 	await narrate("Sasha says it loudly, kicking Jesse under the table.")
 	await say("Jesse", "Anyway! Lion's Den. I'm working the bar tonight and you're all tipping me.")
+	await hop("Jesse", 2)
 	await narrate("Jesse slaps a twenty on the table that is definitely Sasha's.")
 	await say("Jayden", "I literally cover your shifts, Jesse.")
 	await say("Jesse", "Then you know how bad I need the tips, Jayde.")
+	for n in ["Jesse", "Sasha", "Aurora", "Jayden"]:
+		sit(n, false)
+	await wait(0.3)
+	walk_async("Jesse", 480, 2.4)
+	walk_async("Sasha", 480, 2.2)
+	walk_async("Aurora", 480, 1.6)
+	await player_walk_to("Jayden", 440, "[A] [D]  head out")
 	go("res://scenes/ch1/lions_den.tscn")

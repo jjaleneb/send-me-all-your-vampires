@@ -1,5 +1,5 @@
 extends "res://scenes/shared/story_stage.gd"
-## Chapter 1: the parking lot behind the Lion's Den. Roy.
+## Chapter 1: the parking lot behind the Lion's Den. Roy. Then back inside to finish the shift.
 
 func _setup() -> void:
 	night_grade()
@@ -8,12 +8,14 @@ func _setup() -> void:
 	show_actor("Roy", false)
 	actor("Aurora", 106)
 	show_actor("Aurora", false)
-	actor("Jayden", 140)
+	actor("Jayden", 106)
 	rain(220, 0.35)
 
 
 func _play() -> void:
 	await narrate("Outside, the parking lot is quiet and wet from a rain she didn't notice start.")
+	await explore("Jayden", [exit_spot(140, "lean against the wall")])
+	face("Jayden", true)
 	await narrate("She leans against the brick wall and digs a cigarette out of her jacket, patting her pockets for a lighter that's apparently sitting in her car.")
 	show_actor("Roy")
 	await say("Roy", "Here.")
@@ -28,6 +30,7 @@ func _play() -> void:
 	await narrate("Now he just looks tired, like he hasn't slept since she left.")
 	await say("Jayden", "Roy")
 	await walk("Roy", 168, 1.6)
+	await hold("[E]  lean in", 1.2)
 	await narrate("She leans in to let him light it. His hands are steady. They're also ice cold.")
 	await say("Roy", "Jayden Tavern. I heard you were back.")
 	await say("Jayden", "Small town.")
@@ -51,6 +54,7 @@ func _play() -> void:
 	await say("Roy", "Don't you ever wonder, what they actually buried?")
 	await narrate("The cigarette stops halfway to her mouth. She laughs a little, confused.")
 	await say("Jayden", "What the fuck is that supposed to mean?")
+	await walk("Roy", 182, 0.3)
 	await narrate("And just like that, whatever was in his face is gone. He blinks a few times, like someone just woke him up, and takes a step back.")
 	await say("Roy", "I'm sorry. That was a terrible thing to say, I don't know why I said it. It's late. I should go.")
 	var away := walk_async("Roy", 330, 1.2)
@@ -60,7 +64,7 @@ func _play() -> void:
 		await away.finished
 	await walk("Roy", 560, 2.0)
 	show_actor("Roy", false)
-	await walk("Jayden", 260)
+	await player_walk_to("Jayden", 330, "[A] [D]  go after him")
 	await narrate("But he's already gone, around the corner and into the dark, and when she follows a few steps after him there's nothing there.")
 	await narrate("No engine starting. No footsteps. Just the rain, and the trees, and the hum of the neon sign.")
 	await narrate("The back door creaks open behind her.")
@@ -71,17 +75,42 @@ func _play() -> void:
 	await say("Aurora", "You've been out here forever. Are you okay?")
 	await say("Jayden", "Fine. Just needed air.")
 	await narrate("It comes out too fast.")
-	await walk("Jayden", 150)
+	await explore("Jayden", [exit_spot(150, "walk back to her")])
 	await narrate("Aurora looks at her like she doesn't believe a word of it, then her eyes drop to the cigarette between Jayden's fingers, and stay there.")
 	await narrate("Jayden knows exactly what she's thinking about, because she's thinking about it too. A back porch, cold rings against a chin, open.")
 	await narrate("She almost holds it out to her.")
 	await narrate("She doesn't. She drops it on the wet pavement and grinds it out with the toe of her Converse.")
 	await say("Jayden", "Come on, Matthews. Jess is gonna burn the place down without me.")
+	GameState.change_relationship(&"aurora", 1)
 	await narrate("Aurora smiles a little at that, small and surprised, and walks back in ahead of her.")
+	await walk("Aurora", 100, 0.5)
 	show_actor("Aurora", false)
 	face("Jayden", false)
 	await narrate("Jayden takes one more look at the dark end of the lot before she follows.")
-	await narrate("She finishes her shift. She laughs when Jesse almost drops a full tray of drinks. She doesn't tell anyone.")
+	await explore("Jayden", [exit_spot(106, "go back inside")])
+	await _late_shift()
+
+
+## Back inside to finish the shift.
+func _late_shift() -> void:
+	await new_set(func():
+		build_set("lions_den")
+		actor("Sasha", 150)
+		actor("Aurora", 300, true)
+		actor("Jesse", 380, true)
+		actor("Jayden", 20)
+	)
+	sit("Aurora")
+	await player_walk_to("Jayden", 250, "[A] [D]  back behind the bar")
+	face("Jayden", true)
+	await narrate("She finishes her shift.")
+	await timing("[E]  pour a beer", 0.2)
+	await walk("Jesse", 290, 0.6)
+	await hop("Jesse", 8)
+	await walk("Jesse", 282, 0.1)
+	await hop("Jesse", 4)
+	await hop("Jayden", 2)
+	await narrate("She laughs when Jesse almost drops a full tray of drinks. She doesn't tell anyone.")
 	GameState.set_flag(&"met_roy_at_lions_den")
 	GameState.set_flag(&"cemetery_morning")
 	go("res://scenes/ch1/cemetery.tscn")
