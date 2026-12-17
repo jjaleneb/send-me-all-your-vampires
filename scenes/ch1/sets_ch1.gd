@@ -596,16 +596,22 @@ func lions_den(k: Kit) -> void:
 	k.words("BEER", Vector3(13.8, 2.1, z + 0.06), Color(0.4, 0.7, 1.0), 20, 3.0, 1.0)
 	var flag := [Color(0.85, 0.1, 0.1), Color(0.95, 0.5, 0.1), Color(0.95, 0.85, 0.1), Color(0.1, 0.6, 0.2), Color(0.15, 0.3, 0.8), Color(0.5, 0.15, 0.6)]
 	for j in 6:
-		k.blk(Vector3(0.4, 2.55 - j * 0.15, z + 0.03), Vector3(2.4, 2.7 - j * 0.15, z + 0.04), k.flat(flag[j], 0.9), false)
+		k.blk(Vector3(1.0, 2.55 - j * 0.15, z + 0.03), Vector3(3.0, 2.7 - j * 0.15, z + 0.04), k.flat(flag[j], 0.9), false)
 
 	# pool table under a green lamp
-	k.blk(Vector3(-1.0, 0.7, -2.8), Vector3(2.0, 0.82, -1.3), k.mat("noise", Color(0.08, 0.38, 0.2), Color(0.05, 0.3, 0.15), 0.95))
-	k.blk(Vector3(-1.1, 0.7, -2.9), Vector3(2.1, 0.88, -2.8), wood)
-	k.blk(Vector3(-1.1, 0.7, -1.3), Vector3(2.1, 0.88, -1.2), wood)
-	k.blk(Vector3(-0.9, 0, -2.7), Vector3(1.9, 0.7, -1.4), panel)
+	k.blk(Vector3(0.1, 0.7, -2.8), Vector3(3.0, 0.82, -1.3), k.mat("noise", Color(0.08, 0.38, 0.2), Color(0.05, 0.3, 0.15), 0.95))
+	k.blk(Vector3(0.0, 0.7, -2.9), Vector3(3.1, 0.88, -2.8), wood)
+	k.blk(Vector3(0.0, 0.7, -1.3), Vector3(3.1, 0.88, -1.2), wood)
+	k.blk(Vector3(0.2, 0, -2.7), Vector3(2.9, 0.7, -1.4), panel)
 	for j in 6:
-		k.box(Vector3(-0.4 + k.rng.randf() * 2.0, 0.86, -2.6 + k.rng.randf() * 1.1), Vector3(0.06, 0.06, 0.06), k.flat(flag[j], 0.2))
-	k.pendant(Vector3(0.5, 2.0, -2.05), h, Color(0.9, 1.0, 0.75), 1.6, 4.0, k.flat(Color(0.1, 0.35, 0.15), 0.4))
+		k.box(Vector3(0.6 + k.rng.randf() * 2.0, 0.86, -2.6 + k.rng.randf() * 1.1), Vector3(0.06, 0.06, 0.06), k.flat(flag[j], 0.2))
+	k.pendant(Vector3(1.55, 2.0, -2.05), h, Color(0.9, 1.0, 0.75), 1.6, 4.0, k.flat(Color(0.1, 0.35, 0.15), 0.4))
+	# back door out to the lot
+	k.blk(Vector3(-1.55, 0, z), Vector3(-0.3, 2.25, z + 0.07), k.flat(Color(0.12, 0.12, 0.13), 0.4, 0.6))
+	k.blk(Vector3(-1.45, 0, z + 0.07), Vector3(-0.4, 2.15, z + 0.1), k.mat("metal", Color(0.3, 0.32, 0.3), Color(0.2, 0.21, 0.2), 0.45, 0.5))
+	k.blk(Vector3(-1.4, 1.0, z + 0.1), Vector3(-0.45, 1.06, z + 0.16), k.flat(Color(0.6, 0.6, 0.6), 0.3, 0.9))
+	k.blk(Vector3(-1.2, 2.35, z), Vector3(-0.6, 2.6, z + 0.08), k.flat(Color(0.05, 0.05, 0.05)))
+	k.words("EXIT", Vector3(-0.9, 2.47, z + 0.09), Color(1.0, 0.2, 0.15), 10, 3.0, 0.5)
 
 	# jukebox playing that song
 	k.blk(Vector3(13.6, 0, z + 0.1), Vector3(14.6, 1.6, z + 0.75), k.flat(Color(0.3, 0.1, 0.25), 0.3))
@@ -776,3 +782,107 @@ func ranch(k: Kit) -> void:
 	k.cyl(Vector3(24.2, 0.45, -2.2), 0.2, 0.4, k.flat(Color(0.5, 0.3, 0.2), 0.8))
 	k.box(Vector3(24.2, 1.0, -2.2), Vector3(0.4, 0.3, 0.4), k.flat(Color(0.25, 0.4, 0.2), 0.9))
 	k.rain3d(Vector3(16, 0, -2), Vector3(20, 4, 6), 1200, Color(0.75, 0.8, 0.85, 0.3))
+
+
+# ------------------------------------------------------------------ the Flores ranch kitchen
+
+func ranch_kitchen(k: Kit) -> void:
+	k.tint = Color(0.98, 0.9, 0.8)
+	k.env({"ambient": Color(0.5, 0.45, 0.38), "ambient_energy": 0.32, "haze": 0.018,
+		"haze_color": Color(0.9, 0.8, 0.65), "fog": Color(0.15, 0.12, 0.1)})
+	var depth := 3.2
+	var h := 2.7
+	var z := -depth
+	var cab := k.mat("vplanks", Color(0.5, 0.34, 0.2), Color(0.38, 0.25, 0.14), 0.6)
+	var white := k.flat(Color(0.86, 0.84, 0.78), 0.6)
+	var chrome := k.flat(Color(0.7, 0.7, 0.72), 0.2, 0.9)
+	_room(k, depth, h, k.mat("vplanks", Color(0.82, 0.76, 0.56), Color(0.72, 0.66, 0.48)),
+		k.mat("tile", Color(0.7, 0.66, 0.55), Color(0.55, 0.32, 0.25), 0.4),
+		k.mat("noise", Color(0.78, 0.74, 0.65), Color(0.68, 0.64, 0.56)))
+	k.vignette = 0.55
+	# screen door she comes in through
+	k.blk(Vector3(-0.1, 0, z), Vector3(1.1, 2.2, z + 0.05), white)
+	k.blk(Vector3(0.05, 0.1, z + 0.05), Vector3(0.95, 2.05, z + 0.06), k.glow(Color(0.5, 0.56, 0.6), 0.5, k.img("rain", Color(0.5, 0.56, 0.6), Color(0.7, 0.75, 0.78), 16)))
+	for y in [0.1, 1.0, 2.0]:
+		k.blk(Vector3(0.0, y, z + 0.06), Vector3(1.0, y + 0.07, z + 0.1), white)
+	# cabinets, counter, sink under the window, stove, fridge
+	k.blk(Vector3(1.6, 0, z), Vector3(7.6, 0.9, z + 0.62), cab)
+	k.blk(Vector3(1.55, 0.9, z), Vector3(7.65, 0.95, z + 0.66), k.flat(Color(0.75, 0.72, 0.65), 0.35))
+	for x in range(0, 6):
+		k.blk(Vector3(1.7 + x, 0.1, z + 0.62), Vector3(2.55 + x, 0.8, z + 0.64), cab)
+		k.box(Vector3(2.45 + x, 0.7, z + 0.66), Vector3(0.05, 0.05, 0.04), chrome, false)
+	k.blk(Vector3(1.6, 1.6, z), Vector3(3.4, 2.4, z + 0.35), cab)
+	k.blk(Vector3(6.0, 1.6, z), Vector3(7.6, 2.4, z + 0.35), cab)
+	k.window(3.8, 5.6, 1.25, 2.3, z + 0.02, Color(0.45, 0.52, 0.58), white, true, 0.8)
+	k.blk(Vector3(4.1, 0.85, z + 0.1), Vector3(5.3, 0.96, z + 0.5), chrome)
+	k.cyl(Vector3(4.7, 0.95, z + 0.12), 0.02, 0.3, chrome)
+	k.goods(3.9, 5.5, 2.3, z + 0.04, z + 0.1, [Color(0.3, 0.5, 0.3), Color(0.7, 0.4, 0.2), Color(0.85, 0.82, 0.7)], 0.18)
+	k.blk(Vector3(7.8, 0, z + 0.05), Vector3(8.6, 0.92, z + 0.7), white)
+	k.blk(Vector3(7.8, 0.92, z + 0.05), Vector3(8.6, 1.2, z + 0.12), white)
+	for i in 4:
+		k.cyl(Vector3(7.98 + (i % 2) * 0.42, 0.92, z + 0.25 + (i / 2) * 0.3), 0.09, 0.02, k.flat(Color(0.1, 0.1, 0.1), 0.6))
+	k.blk(Vector3(8.9, 0, z + 0.05), Vector3(9.8, 1.85, z + 0.75), k.flat(Color(0.82, 0.8, 0.72), 0.35))
+	k.blk(Vector3(9.65, 0.8, z + 0.75), Vector3(9.7, 1.5, z + 0.8), chrome)
+	k.poster(9.35, 1.4, z + 0.76, 0.3, 0.25, Color(0.9, 0.85, 0.6), Color(0.6, 0.2, 0.2))
+	# table with beers, chairs
+	var oak := k.mat("planks", Color(0.55, 0.4, 0.25), Color(0.42, 0.3, 0.18), 0.55)
+	k.table(4.6, 7.6, -1.9, -0.9, 0.76, oak, oak)
+	for cx in [4.9, 7.3]:
+		k.chair(cx, -2.15, oak, -1.0)
+	for i in 5:
+		var m := k.glow(Color(0.45, 0.28, 0.08), 0.3)
+		m.roughness = 0.1
+		k.cyl(Vector3(5.0 + i * 0.55, 0.76, -1.5 + (i % 2) * 0.25), 0.035, 0.24, m)
+	k.blk(Vector3(5.6, 0.76, -1.7), Vector3(6.2, 0.79, -1.3), k.flat(Color(0.85, 0.82, 0.72)))
+	# hat on a hook, calendar, a clock
+	k.box(Vector3(11.0, 1.75, z + 0.06), Vector3(0.05, 0.05, 0.12), chrome)
+	k.blk(Vector3(10.7, 1.55, z + 0.08), Vector3(11.3, 1.7, z + 0.45), k.flat(Color(0.42, 0.3, 0.18), 0.8))
+	k.blk(Vector3(10.85, 1.7, z + 0.15), Vector3(11.15, 1.85, z + 0.38), k.flat(Color(0.42, 0.3, 0.18), 0.8))
+	k.blk(Vector3(12.0, 1.2, z), Vector3(12.6, 2.0, z + 0.02), k.mat("noise", Color(0.9, 0.88, 0.8), Color(0.35, 0.4, 0.3), 0.8, 0.0, 8))
+	k.cyl(Vector3(13.6, 1.8, z + 0.02), 0.22, 0.05, white)
+	k.blk(Vector3(13.0, 0, z), Vector3(14.4, 2.15, z + 0.06), white)
+	k.blk(Vector3(13.12, 0, z + 0.06), Vector3(14.28, 2.07, z + 0.07), k.glow(Color(0.8, 0.6, 0.4), 0.3))
+	k.pendant(Vector3(6.1, 2.05, -1.4), h, Color(1.0, 0.78, 0.5), 1.8, 5.5, k.flat(Color(0.75, 0.7, 0.55), 0.5))
+	k.omni(Vector3(4.7, 1.8, z + 0.6), Color(0.6, 0.66, 0.72), 0.6, 3.5)
+
+
+# ------------------------------------------------------------------ outside the corner store (flashback)
+
+func store_front(k: Kit) -> void:
+	k.tint = Color(0.88, 0.92, 1.0)
+	k.env({"bg": Color(0.05, 0.06, 0.1), "ambient": Color(0.3, 0.34, 0.45), "ambient_energy": 0.6,
+		"haze": 0.02, "haze_color": Color(0.8, 0.82, 0.9), "fog": Color(0.05, 0.06, 0.09), "fog_density": 0.02})
+	k.sun(Vector3(-40, 25, 0), Color(0.5, 0.58, 0.8), 0.25, false)
+	k.blk(Vector3(-40, -0.3, -80), Vector3(60, 0, 14), k.mat("noise", Color(0.2, 0.2, 0.21), Color(0.13, 0.13, 0.14), 0.6))
+	for j in 5:
+		k.blk(Vector3(-1.0 + j * 3.4, 0, -2.6), Vector3(-0.9 + j * 3.4, 0.012, -0.3), k.flat(Color(0.75, 0.75, 0.65), 0.6), false)
+	var zf := -3.4
+	var block := k.mat("block", Color(0.58, 0.56, 0.5), Color(0.44, 0.43, 0.4))
+	k.blk(Vector3(-3, 0, -12), Vector3(17, 3.6, zf), block)
+	k.blk(Vector3(-3.1, 3.6, -12), Vector3(17.1, 4.2, zf + 0.3), k.flat(Color(0.7, 0.15, 0.12), 0.5))
+	k.words("CORNER MART", Vector3(7, 3.9, zf + 0.32), Color(0.95, 0.92, 0.85), 22)
+	k.blk(Vector3(-3, 0, zf), Vector3(17, 0.15, zf + 1.2), k.flat(Color(0.45, 0.45, 0.43), 0.8))
+	# shop windows glowing, goods behind them, the door
+	for wx in [0.0, 4.2, 10.2]:
+		k.blk(Vector3(wx, 0.7, zf - 0.02), Vector3(wx + 3.4, 2.7, zf), k.glow(Color(0.85, 0.95, 0.88), 0.8))
+		k.blk(Vector3(wx - 0.06, 0.64, zf), Vector3(wx + 3.46, 0.7, zf + 0.08), k.flat(Color(0.2, 0.2, 0.2), 0.4, 0.6))
+		k.blk(Vector3(wx + 1.68, 0.7, zf), Vector3(wx + 1.72, 2.7, zf + 0.05), k.flat(Color(0.2, 0.2, 0.2), 0.4, 0.6))
+	k.poster(1.0, 1.8, zf + 0.01, 0.6, 0.8, Color(0.9, 0.8, 0.2), Color(0.8, 0.1, 0.1))
+	k.poster(11.8, 1.6, zf + 0.01, 0.9, 0.5, Color(0.2, 0.4, 0.8), Color(0.95, 0.95, 0.9))
+	k.words("OPEN", Vector3(6.0, 2.3, zf + 0.02), Color(1.0, 0.3, 0.35), 16, 3.0, 0.8)
+	k.blk(Vector3(7.8, 0, zf), Vector3(9.8, 2.5, zf + 0.06), k.flat(Color(0.2, 0.2, 0.2), 0.4, 0.6))
+	k.blk(Vector3(7.95, 0.05, zf + 0.06), Vector3(9.65, 2.4, zf + 0.07), k.glow(Color(0.8, 0.92, 0.85), 0.6))
+	k.omni(Vector3(7.0, 1.8, zf + 1.6), Color(0.85, 0.95, 0.9), 2.0, 7.0, true)
+	# ice chest, newspaper box, pay phone
+	k.blk(Vector3(1.0, 0.15, zf + 0.15), Vector3(2.8, 1.15, zf + 0.9), k.flat(Color(0.85, 0.88, 0.92), 0.4))
+	k.words("ICE", Vector3(1.9, 0.75, zf + 0.91), Color(0.2, 0.4, 0.8), 14)
+	k.blk(Vector3(3.2, 0.15, zf + 0.2), Vector3(3.7, 1.1, zf + 0.6), k.flat(Color(0.15, 0.3, 0.6), 0.4))
+	k.blk(Vector3(14.0, 0.9, zf), Vector3(14.6, 1.9, zf + 0.25), k.flat(Color(0.5, 0.52, 0.55), 0.3, 0.7))
+	# streetlight, parked car, trees across the road
+	k.cyl(Vector3(15.5, 0, -1.6), 0.09, 6.0, k.flat(Color(0.3, 0.3, 0.32), 0.5, 0.7))
+	k.blk(Vector3(14.9, 5.8, -1.8), Vector3(15.6, 5.95, -1.4), k.flat(Color(0.3, 0.3, 0.32), 0.5, 0.7))
+	k.blk(Vector3(14.95, 5.75, -1.75), Vector3(15.4, 5.8, -1.45), k.glow(Color(1.0, 0.65, 0.3), 5.0))
+	k.spot(Vector3(15.2, 5.7, -1.6), Vector3(13.5, 0, -0.5), Color(1.0, 0.62, 0.28), 5.0, 10.0, 40.0, true, 2.0)
+	k.car(Vector3(12.3, 0, -1.6), Color(0.15, 0.15, 0.17), 4.6)
+	for j in 20:
+		k.tree(-10 + j * 2.2 + k.rng.randf(), -20 - k.rng.randf() * 8, 1.8 + k.rng.randf() * 0.6)
