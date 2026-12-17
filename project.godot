@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Send Me All Your Vampires"
 config/description="A narrative murder mystery set in Tamarack, Oregon."
-run/main_scene="res://scenes/ch1/cemetery.tscn"
+run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 
 Dialogic="*uid://ds2q0uclmolvu"
 GameState="*res://scripts/game_state.gd"
+SceneChanger="*res://scripts/scene_changer.gd"
 
 [dialogic]
 
