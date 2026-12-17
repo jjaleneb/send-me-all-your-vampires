@@ -27,6 +27,14 @@ var _waiting := false
 var _accept_after := 0
 
 signal _advanced
+signal _chosen(index: int)
+## Emitted when a line starts, so a scene can point at whoever is talking.
+signal speaking(speaker: String, thought: bool)
+
+var _choices: VBoxContainer
+var _choice_labels: Array[Label] = []
+var _choice_index := 0
+var _choosing := false
 
 
 func _ready() -> void:
@@ -55,8 +63,8 @@ func _build() -> void:
 	_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_box.offset_left = -300
 	_box.offset_right = 300
-	_box.offset_top = -114
-	_box.offset_bottom = -18
+	_box.offset_top = -92
+	_box.offset_bottom = -10
 	_box_style = StyleBoxFlat.new()
 	_box_style.bg_color = SAY_BG
 	_box_style.set_corner_radius_all(12)
@@ -64,8 +72,8 @@ func _build() -> void:
 	_box_style.anti_aliasing = false
 	_box_style.content_margin_left = 27
 	_box_style.content_margin_right = 27
-	_box_style.content_margin_top = 12
-	_box_style.content_margin_bottom = 12
+	_box_style.content_margin_top = 8
+	_box_style.content_margin_bottom = 8
 	_box.add_theme_stylebox_override("panel", _box_style)
 	_box.visible = false
 	add_child(_box)
@@ -104,6 +112,9 @@ func _build() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _choosing:
+		_choice_input(event)
+		return
 	if not (_waiting or _typing) or Time.get_ticks_msec() < _accept_after:
 		return
 	if event.is_echo():
@@ -117,12 +128,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Spoken out loud. The speaker argument is kept for later scenes (sound, camera), not shown.
-func say(_speaker: String, line: String) -> void:
+func say(speaker: String, line: String) -> void:
+	speaking.emit(speaker, false)
 	await _show("\u201c%s\u201d" % line, false)
 
 
 ## Inner thought.
-func think(_speaker: String, line: String) -> void:
+func think(speaker: String, line: String) -> void:
+	speaking.emit(speaker, true)
 	await _show(line, true)
 
 
@@ -149,6 +162,64 @@ func _show(line: String, thought: bool) -> void:
 	await _advanced
 	_waiting = false
 	_box.visible = false
+
+
+## Shows options inside the box. Up/Down (or W/S) to move, E/Space/click to pick.
+## Returns the picked index.
+func choose(options: Array) -> int:
+	speaking.emit("", false)
+	_box_style.bg_color = SAY_BG
+	_text.visible = false
+	_next.visible = false
+	_choices = VBoxContainer.new()
+	_choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	_choices.add_theme_constant_override("separation", 2)
+	_box.add_child(_choices)
+	_choice_labels.clear()
+	for i in options.size():
+		var l := Label.new()
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", _font)
+		l.add_theme_font_size_override("font_size", FONT_SIZE)
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+		l.mouse_entered.connect(func(): _set_choice(i))
+		l.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _chosen.emit(i))
+		_choices.add_child(l)
+		_choice_labels.append(l)
+		l.set_meta("text", str(options[i]))
+	_set_choice(0)
+	_box.visible = true
+	_accept_after = Time.get_ticks_msec() + 250
+	_choosing = true
+	var picked: int = await _chosen
+	_choosing = false
+	_choices.queue_free()
+	_text.visible = true
+	_box.visible = false
+	return picked
+
+
+func _set_choice(i: int) -> void:
+	_choice_index = i
+	for k in _choice_labels.size():
+		var l := _choice_labels[k]
+		var t: String = l.get_meta("text")
+		l.text = ("> %s <" % t) if k == i else t
+		l.add_theme_color_override("font_color", SAY_TEXT if k == i else Color(0.55, 0.6, 0.62))
+
+
+func _choice_input(event: InputEvent) -> void:
+	if Time.get_ticks_msec() < _accept_after or event.is_echo():
+		return
+	if event.is_action_pressed("ui_up") or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_W):
+		_set_choice(wrapi(_choice_index - 1, 0, _choice_labels.size()))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_down") or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_S):
+		_set_choice(wrapi(_choice_index + 1, 0, _choice_labels.size()))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact"):
+		get_viewport().set_input_as_handled()
+		_chosen.emit(_choice_index)
 
 
 func prompt(text: String) -> void:
