@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ebxw6brb101v"]
 
-[ext_resource type="Script" path="res://scenes/ch1/cemetery.gd" id="1_cem"]
-[ext_resource type="Script" path="res://scenes/ch1/cemetery_builder.gd" id="2_set"]
-[ext_resource type="Texture2D" path="res://art/placeholder/jayden.png" id="3_jay"]
-[ext_resource type="Shader" path="res://art/shaders/pixel_palette.gdshader" id="4_pal"]
-[ext_resource type="Shader" path="res://art/shaders/pixel_outline.gdshader" id="5_out"]
+[ext_resource type="Script" uid="uid://dlkhyh4ai3xm4" path="res://scenes/ch1/cemetery.gd" id="1_cem"]
+[ext_resource type="Script" uid="uid://bbayu7wdlh7ty" path="res://scenes/ch1/cemetery_builder.gd" id="2_set"]
+[ext_resource type="Texture2D" uid="uid://cvmnnl4jt6ll0" path="res://art/placeholder/jayden.png" id="3_jay"]
+[ext_resource type="Shader" uid="uid://5nt175mi0t66" path="res://art/shaders/pixel_palette.gdshader" id="4_pal"]
+[ext_resource type="Shader" uid="uid://b6frhpx6mf43k" path="res://art/shaders/pixel_outline.gdshader" id="5_out"]
 
 [sub_resource type="Environment" id="Environment_cem"]
 background_mode = 1
@@ -22,7 +22,6 @@ glow_bloom = 0.06
 fog_enabled = true
 fog_light_color = Color(0.4, 0.46, 0.49, 1)
 fog_density = 0.02
-fog_sky_affect = 1.0
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.01
 volumetric_fog_albedo = Color(0.78, 0.82, 0.84, 1)
@@ -30,6 +29,13 @@ volumetric_fog_length = 48.0
 adjustment_enabled = true
 adjustment_contrast = 1.05
 adjustment_saturation = 0.82
+
+[sub_resource type="BoxMesh" id="Ember_mesh"]
+size = Vector3(0.025, 0.025, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="Ember_mat"]
+shading_mode = 0
+albedo_color = Color(1, 0.62, 0.28, 1)
 
 [sub_resource type="ShaderMaterial" id="Palette_mat"]
 shader = ExtResource("4_pal")
@@ -40,58 +46,50 @@ shader_parameter/saturation = 0.95
 [sub_resource type="ShaderMaterial" id="Outline_mat"]
 render_priority = 0
 shader = ExtResource("5_out")
+shader_parameter/edge_ratio = 0.12
+shader_parameter/darkness = 0.4
+shader_parameter/line_tint = Color(0.08, 0.09, 0.1, 1)
 
 [sub_resource type="QuadMesh" id="Outline_quad"]
 material = SubResource("Outline_mat")
-size = Vector2(1, 1)
 
-[sub_resource type="BoxMesh" id="Ember_mesh"]
-size = Vector3(0.025, 0.025, 0.025)
-
-[sub_resource type="StandardMaterial3D" id="Ember_mat"]
-shading_mode = 0
-albedo_color = Color(1, 0.62, 0.28, 1)
-emission_enabled = true
-emission = Color(1, 0.55, 0.2, 1)
-emission_energy_multiplier = 4.0
-
-[node name="Cemetery" type="Node3D"]
+[node name="Cemetery" type="Node3D" unique_id=487738516]
 script = ExtResource("1_cem")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=905384422]
 environment = SubResource("Environment_cem")
 
-[node name="Overcast" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.95, 0.55, 0)
+[node name="Overcast" type="DirectionalLight3D" parent="." unique_id=554980678]
+transform = Transform3D(0.8525245, -0.42516193, 0.30403835, 0, 0.5816831, 0.8134155, -0.52268726, -0.6934567, 0.4958991, 0, 0, 0)
 light_color = Color(0.82, 0.88, 0.92, 1)
 light_energy = 0.9
 light_angular_distance = 4.0
 shadow_enabled = true
 directional_shadow_max_distance = 45.0
 
-[node name="Set" type="Node3D" parent="."]
+[node name="Set" type="Node3D" parent="." unique_id=866294766]
 script = ExtResource("2_set")
 
-[node name="Jayden" type="Sprite3D" parent="."]
+[node name="Jayden" type="Sprite3D" parent="." unique_id=224002805]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.896, 0.85)
-texture = ExtResource("3_jay")
 pixel_size = 0.028
 billboard = 2
 shaded = true
 alpha_cut = 1
 texture_filter = 0
+texture = ExtResource("3_jay")
 
-[node name="Flame" type="OmniLight3D" parent="Jayden"]
+[node name="Flame" type="OmniLight3D" parent="Jayden" unique_id=500215107]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0.5, 0.12)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 1.4
 omni_range = 1.6
 
-[node name="Ember" type="MeshInstance3D" parent="Jayden/Flame"]
+[node name="Ember" type="MeshInstance3D" parent="Jayden/Flame" unique_id=121787059]
 mesh = SubResource("Ember_mesh")
 surface_material_override/0 = SubResource("Ember_mat")
 
-[node name="PixelView" type="SubViewportContainer" parent="."]
+[node name="PixelView" type="SubViewportContainer" parent="." unique_id=2136320723]
 texture_filter = 1
 material = SubResource("Palette_mat")
 anchors_preset = 15
@@ -102,19 +100,16 @@ grow_vertical = 2
 stretch = true
 stretch_shrink = 2
 
-[node name="SubViewport" type="SubViewport" parent="PixelView"]
+[node name="SubViewport" type="SubViewport" parent="PixelView" unique_id=1599275297]
 handle_input_locally = false
-msaa_3d = 0
-screen_space_aa = 0
-use_debanding = false
 size = Vector2i(480, 270)
 render_target_update_mode = 4
 
-[node name="Camera3D" type="Camera3D" parent="PixelView/SubViewport"]
+[node name="Camera3D" type="Camera3D" parent="PixelView/SubViewport" unique_id=702215661]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 1.55, 7.6)
 fov = 38.0
 
-[node name="Outline" type="MeshInstance3D" parent="PixelView/SubViewport/Camera3D"]
-extra_cull_margin = 16384.0
+[node name="Outline" type="MeshInstance3D" parent="PixelView/SubViewport/Camera3D" unique_id=732178027]
 cast_shadow = 0
+extra_cull_margin = 16384.0
 mesh = SubResource("Outline_quad")
