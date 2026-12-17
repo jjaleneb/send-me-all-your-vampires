@@ -1,17 +1,13 @@
 extends "res://scenes/shared/story_stage.gd"
 ## Chapter 1: a few months pass. Short playable vignettes.
 
-const ART := "res://art/environment/ch1/"
-
-
 func _setup() -> void:
 	_tavern()
 
 
 func _tavern() -> void:
-	backdrop(ART + "tavern.png")
+	build_set("tavern")
 	actor("Jayden", 180)
-	rain(160, 0.3)
 
 
 func _play() -> void:
@@ -20,7 +16,7 @@ func _play() -> void:
 		await press("[E]  tighten the lug nut (%d/3)" % (i + 1))
 		await hop("Jayden", 2)
 	await new_set(func():
-		backdrop(ART + "soccer.png")
+		build_set("soccer")
 		actor("Jayden", 80)
 		actor("Mari", 330)
 	)
@@ -29,13 +25,13 @@ func _play() -> void:
 	await hop("Mari", 10)
 	await hop("Jayden", 4)
 	await new_set(func():
-		backdrop(ART + "av_room.png")
+		build_set("av_room")
 		actor("Jesse", 260)
 		actor("Jayden", 130)
 	)
 	await narrate("She helps Jesse Palmer set up AV equipment for her stupid podcast,")
 	await new_set(func():
-		backdrop(ART + "lions_den.png")
+		build_set("lions_den")
 		actor("Jayden", 240)
 		actor("Jesse", 200)
 	)

@@ -1,12 +1,9 @@
 extends "res://scenes/shared/story_stage.gd"
 ## Chapter 1: the night of the fight (flashback), then the corner store.
 
-const ART := "res://art/environment/ch1/"
-
-
 func _setup() -> void:
 	flashback_grade()
-	backdrop(ART + "party.png")
+	build_set("party")
 	actor("Damien", 250, true)
 	actor("Jayden", 200)
 
@@ -21,7 +18,7 @@ func _play() -> void:
 	await walk("Jayden", 420)
 	await narrate("She doesn't really remember what it was about when she stumbles up to Aurora's room ten minutes later.")
 	await new_set(func():
-		backdrop(ART + "bedroom.png")
+		build_set("bedroom")
 		actor("Jayden", 110)
 		actor("Aurora", 136, true)
 	)
@@ -48,7 +45,7 @@ func _play() -> void:
 	await narrate("Jayden, almost fully sobered up after that, feels so bad about it that she finds Cameron Wilkes, who she believes is the only person in this town with more than three brain cells,")
 	await narrate("downstairs and begs him to take her home.")
 	await new_set(func():
-		backdrop(ART + "corner_store.png")
+		build_set("corner_store")
 		actor("Damien", 300, true)
 		actor("Jayden", 180)
 	)

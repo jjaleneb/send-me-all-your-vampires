@@ -1,12 +1,9 @@
 extends "res://scenes/shared/story_stage.gd"
 ## Chapter 1: Rosie's.
 
-const ART := "res://art/environment/ch1/"
-
-
 func _setup() -> void:
 	night_grade()
-	backdrop(ART + "diner.png")
+	build_set("diner")
 	actor("Jesse", 60)
 	actor("Sasha", 90)
 	actor("Aurora", 190, true)

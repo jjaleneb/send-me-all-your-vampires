@@ -1,11 +1,8 @@
 extends "res://scenes/shared/story_stage.gd"
 ## Chapter 1: the AV room. Aurora walks back in.
 
-const ART := "res://art/environment/ch1/"
-
-
 func _setup() -> void:
-	backdrop(ART + "av_room.png")
+	build_set("av_room")
 	actor("Jesse", 300, true)
 	actor("Sasha", 340, true)
 	actor("Aurora", 425, true)

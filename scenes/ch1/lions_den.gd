@@ -1,11 +1,8 @@
 extends "res://scenes/shared/story_stage.gd"
 ## Chapter 1: the Lion's Den, inside.
 
-const ART := "res://art/environment/ch1/"
-
-
 func _setup() -> void:
-	backdrop(ART + "lions_den.png")
+	build_set("lions_den")
 	actor("Jesse", 210)
 	actor("Jayden", 250, true)
 	actor("Sasha", 120)

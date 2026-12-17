@@ -4,17 +4,12 @@ extends "res://scenes/shared/story_stage.gd"
 const ART := "res://art/environment/ranch/"
 const DOOR_X := 960.0
 
-var car: Sprite2D
+var car: Node3D
 var hay: Sprite2D
 
 
 func _setup() -> void:
-	backdrop(ART + "sky.png", 0.05, 480)
-	backdrop(ART + "hills.png", 0.35)
-	backdrop(ART + "treeline.png", 0.7)
-	backdrop(ART + "ranch.png")
-	world_w = 1280
-	car = prop(ART + "car.png", Vector2(640, ground_y - 33))
+	car = build_set("ranch")["car"]
 	actor("Mike", 500)
 	hay = Sprite2D.new()
 	hay.texture = tex(ART + "hay_bale.png")
@@ -73,7 +68,7 @@ func _play() -> void:
 	await narrate("She points and starts to say something as Jayden offers an amused wave, but just huffs and speed walks to her car.")
 	show_actor("Mari", false)
 	var drive := create_tween()
-	drive.tween_property(car, "position:x", -140.0, 3.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	drive.tween_property(car, "position:x", -8.0, 3.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await narrate("Jayden tries to hide her laugh at Sydney's exasperated sigh as she walks towards the porch.")
 	follow = actors["Jayden"]
 	await walk("Jayden", DOOR_X - 60)

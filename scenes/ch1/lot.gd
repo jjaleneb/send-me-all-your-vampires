@@ -1,12 +1,9 @@
 extends "res://scenes/shared/story_stage.gd"
 ## Chapter 1: the parking lot behind the Lion's Den. Roy.
 
-const ART := "res://art/environment/ch1/"
-
-
 func _setup() -> void:
 	night_grade()
-	backdrop(ART + "lot.png")
+	build_set("lot")
 	actor("Roy", 300, true)
 	show_actor("Roy", false)
 	actor("Aurora", 106)
