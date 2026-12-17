@@ -20,6 +20,9 @@ const ALL_JOURNAL_PAGES: Array[StringName] = [&"page_01"]
 
 var chapter: int = 1
 
+## Scene to resume from when loading. Set by SceneChanger on every scene change.
+var current_scene: String = ""
+
 ## Story flags, e.g. &"told_truth_at_ranch", &"met_roy_at_lions_den".
 var flags: Dictionary = {}
 
@@ -106,6 +109,7 @@ func can_save_jackson() -> bool:
 func save_game() -> void:
 	var data := {
 		"chapter": chapter,
+		"scene": current_scene,
 		"flags": flags,
 		"relationships": relationships,
 		"collected": collected,
@@ -122,6 +126,7 @@ func load_game() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
 	chapter = int(parsed.get("chapter", 1))
+	current_scene = str(parsed.get("scene", ""))
 	flags = _keys_to_names(parsed.get("flags", {}))
 	relationships = _keys_to_names(parsed.get("relationships", {}))
 	for key in relationships:
@@ -135,8 +140,17 @@ func load_game() -> bool:
 	return true
 
 
+## True when there is a save with a scene to resume.
+func has_save() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return typeof(parsed) == TYPE_DICTIONARY and str(parsed.get("scene", "")) != ""
+
+
 func new_game() -> void:
 	chapter = 1
+	current_scene = ""
 	flags.clear()
 	for key in relationships:
 		relationships[key] = 0
