@@ -8,6 +8,10 @@ const FADE_TIME := 0.8
 var _black: ColorRect
 var _busy := false
 
+## For automated playthrough tests: record the requested scene instead of changing.
+var test_mode := false
+var last_target := ""
+
 
 func _ready() -> void:
 	layer = 100
@@ -22,6 +26,9 @@ func _ready() -> void:
 
 ## Go to a scene. With autosave on, it becomes the save point.
 func go(path: String, autosave := true) -> void:
+	if test_mode:
+		last_target = path
+		return
 	if _busy:
 		return
 	_busy = true
