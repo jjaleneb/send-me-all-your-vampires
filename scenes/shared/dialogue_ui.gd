@@ -7,6 +7,9 @@ extends CanvasLayer
 ##   think(line) - inner thought: dimmer blue-gray text, no quotes, see-through box.
 ##
 ## Both typewrite, then wait for [E] / Space / click.
+## The box grows to fit up to MAX_LINES lines. Longer text is split into pages
+## (at sentence or comma breaks when it can), each advanced with [E].
+## Speech is drawn in the speaker's cast color (scripts/characters.gd).
 
 const FONT_PATH := "res://art/fonts/PixelifySans.ttf"
 const FONT_SIZE := 24
@@ -15,6 +18,14 @@ const SAY_BG := Color(0.04, 0.04, 0.05, 0.88)
 const THINK_BG := Color(0.04, 0.05, 0.07, 0.6)
 const SAY_TEXT := Color(0.96, 0.96, 0.95)
 const THINK_TEXT := Color(0.66, 0.74, 0.8)
+const CAST := preload("res://scripts/characters.gd")
+## Jayden's red is softened for text so it isn't harsh on the dark box.
+const JAYDEN_TEXT := Color("e8868c")
+const BOX_W := 720.0
+const PAD_X := 27.0
+const PAD_Y := 9.0
+const MAX_LINES := 3
+const BOTTOM := 10.0
 
 var _box: PanelContainer
 var _box_style: StyleBoxFlat
@@ -61,25 +72,25 @@ func _load_pixel_font(path: String) -> Font:
 func _build() -> void:
 	_box = PanelContainer.new()
 	_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_box.offset_left = -300
-	_box.offset_right = 300
-	_box.offset_top = -92
-	_box.offset_bottom = -10
+	_box.offset_left = -BOX_W * 0.5
+	_box.offset_right = BOX_W * 0.5
+	_box.offset_bottom = -BOTTOM
+	_fit_box(2)
 	_box_style = StyleBoxFlat.new()
 	_box_style.bg_color = SAY_BG
 	_box_style.set_corner_radius_all(12)
 	_box_style.corner_detail = 3
 	_box_style.anti_aliasing = false
-	_box_style.content_margin_left = 27
-	_box_style.content_margin_right = 27
-	_box_style.content_margin_top = 8
-	_box_style.content_margin_bottom = 8
+	_box_style.content_margin_left = PAD_X
+	_box_style.content_margin_right = PAD_X
+	_box_style.content_margin_top = PAD_Y
+	_box_style.content_margin_bottom = PAD_Y
 	_box.add_theme_stylebox_override("panel", _box_style)
 	_box.visible = false
 	add_child(_box)
 
 	_text = Label.new()
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.add_theme_font_override("font", _font)
@@ -127,22 +138,104 @@ func _unhandled_input(event: InputEvent) -> void:
 			_advanced.emit()
 
 
-## Spoken out loud. The speaker argument is kept for later scenes (sound, camera), not shown.
+## Spoken out loud, in the speaker's color. No name is shown.
 func say(speaker: String, line: String) -> void:
 	speaking.emit(speaker, false)
-	await _show("\u201c%s\u201d" % line, false)
+	var pages := _pages(line)
+	for i in pages.size():
+		var open := "\u201c" if i == 0 else "\u2026"
+		var close := "\u201d" if i == pages.size() - 1 else "\u2026"
+		await _show(open + pages[i] + close, false, speech_color(speaker))
 
 
-## Inner thought.
+## Inner thought / narration.
 func think(speaker: String, line: String) -> void:
 	speaking.emit(speaker, true)
-	await _show(line, true)
+	for page in _pages(line):
+		await _show(page, true, THINK_TEXT)
 
 
-func _show(line: String, thought: bool) -> void:
+## Cast color made readable on the dark box: dark colors are lifted toward white.
+static func speech_color(speaker: String) -> Color:
+	if speaker == "Jayden":
+		return JAYDEN_TEXT
+	if not CAST.COLORS.has(speaker):
+		return SAY_TEXT
+	var c: Color = CAST.COLORS[speaker]
+	var l := c.get_luminance()
+	if l < 0.5:
+		c = c.lerp(Color(0.93, 0.93, 0.95), clampf(0.3 + (0.5 - l), 0.0, 0.75))
+	return c
+
+
+## Narrower than the box so the continue arrow never touches the text.
+func _text_width() -> float:
+	return BOX_W - PAD_X * 2.0 - 48.0
+
+
+## Breaks text into lines that fit _text_width().
+func _wrap(t: String) -> String:
+	var lines := PackedStringArray()
+	var cur := ""
+	for w in t.split(" ", false):
+		var trial := w if cur == "" else cur + " " + w
+		if cur != "" and _font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x > _text_width():
+			lines.append(cur)
+			cur = w
+		else:
+			cur = trial
+	if cur != "":
+		lines.append(cur)
+	return "\n".join(lines)
+
+
+func _line_count(t: String) -> int:
+	return _wrap(t).count("\n") + 1
+
+
+## Splits text into pages of at most MAX_LINES lines, preferring to break
+## after a sentence or a comma.
+func _pages(t: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var rest := t.strip_edges()
+	while rest != "":
+		if _line_count(rest) <= MAX_LINES:
+			out.append(rest)
+			break
+		var words := rest.split(" ")
+		var fit := ""
+		var n := 0
+		for w in words:
+			var trial := w if fit == "" else fit + " " + w
+			if _line_count(trial) > MAX_LINES:
+				break
+			fit = trial
+			n += 1
+		if n == 0:
+			out.append(rest)
+			break
+		var cut := fit.length()
+		for mark in [". ", "? ", "! ", "; ", ", ", " - "]:
+			var at := fit.rfind(mark)
+			if at > fit.length() * 0.45:
+				cut = at + mark.length() - 1
+				break
+		out.append(fit.substr(0, cut).strip_edges())
+		rest = rest.substr(cut).strip_edges()
+	return out
+
+
+func _fit_box(lines: int) -> void:
+	var h := lines * _font.get_height(FONT_SIZE) + PAD_Y * 2.0 + 4.0
+	_box.offset_top = -BOTTOM - h
+
+
+func _show(line: String, thought: bool, color: Color) -> void:
 	_box_style.bg_color = THINK_BG if thought else SAY_BG
-	_text.add_theme_color_override("font_color", THINK_TEXT if thought else SAY_TEXT)
-	_next.add_theme_color_override("font_color", THINK_TEXT if thought else SAY_TEXT)
+	_text.add_theme_color_override("font_color", color)
+	_next.add_theme_color_override("font_color", color)
+	line = _wrap(line)
+	_fit_box(line.count("\n") + 1)
 	_box.visible = true
 	_next.visible = false
 	_text.text = line
@@ -188,6 +281,7 @@ func choose(options: Array) -> int:
 		_choice_labels.append(l)
 		l.set_meta("text", str(options[i]))
 	_set_choice(0)
+	_fit_box(options.size())
 	_box.visible = true
 	_accept_after = Time.get_ticks_msec() + 250
 	_choosing = true
