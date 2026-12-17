@@ -1,7 +1,7 @@
 class_name DialogueUI
 extends CanvasLayer
 ## Shared dialogue presentation.
-##   say(speaker, line)   - spoken line in the bottom box.
+##   say(speaker, line)   - spoken line in the bottom box, shown as Name: line.
 ##   think(speaker, line) - inner thought in the same box, in italics.
 ## The box border takes the speaker's color from scripts/characters.gd.
 ## Both typewrite, then wait for [E] / Space / click.
@@ -14,7 +14,7 @@ const THOUGHT_TEXT := Color(0.8, 0.85, 0.87)
 
 var _box: PanelContainer
 var _box_style: StyleBoxFlat
-var _text: Label
+var _text: RichTextLabel
 var _next: Label
 var _prompt: Label
 var _italic: Font
@@ -59,10 +59,15 @@ func _build() -> void:
 	_box.visible = false
 	add_child(_box)
 
-	_text = Label.new()
+	_text = RichTextLabel.new()
+	_text.bbcode_enabled = true
+	_text.fit_content = true
+	_text.scroll_active = false
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_text.add_theme_font_size_override("font_size", 13)
+	_text.add_theme_font_override("normal_font", _regular)
+	_text.add_theme_font_override("italics_font", _italic)
+	_text.add_theme_font_size_override("normal_font_size", 13)
+	_text.add_theme_font_size_override("italics_font_size", 13)
 	_box.add_child(_text)
 
 	_next = Label.new()
@@ -113,20 +118,25 @@ func _show(speaker: String, line: String, thought: bool) -> void:
 	# keep very dark colors readable as a border against the dark box
 	_box_style.border_color = c if c.get_luminance() > 0.12 else c.lightened(0.35)
 	_next.add_theme_color_override("font_color", _box_style.border_color)
+	var prefix_len := 0
+	var bb := ""
 	if thought:
-		_text.add_theme_font_override("font", _italic)
-		_text.add_theme_color_override("font_color", THOUGHT_TEXT)
+		_text.add_theme_color_override("default_color", THOUGHT_TEXT)
+		bb = "[i]%s[/i]" % _escape(line)
 	else:
-		_text.add_theme_font_override("font", _regular)
-		_text.add_theme_color_override("font_color", TEXT)
+		_text.add_theme_color_override("default_color", TEXT)
+		var prefix := "%s: " % speaker
+		prefix_len = prefix.length()
+		bb = "[color=#%s]%s[/color]%s" % [_box_style.border_color.to_html(false), _escape(prefix), _escape(line)]
 	_box.visible = true
 	_next.visible = false
-	_text.text = line
-	_text.visible_characters = 0
+	_text.text = bb
+	_text.visible_characters = prefix_len
 	_accept_after = Time.get_ticks_msec() + 200
 	_typing = true
-	var shown := 0.0
-	while _typing and _text.visible_characters < line.length():
+	var shown := float(prefix_len)
+	var total := _text.get_total_character_count()
+	while _typing and _text.visible_characters < total:
 		shown += get_process_delta_time() * CHARS_PER_SEC
 		_text.visible_characters = int(shown)
 		await get_tree().process_frame
@@ -137,6 +147,10 @@ func _show(speaker: String, line: String, thought: bool) -> void:
 	await _advanced
 	_waiting = false
 	_box.visible = false
+
+
+func _escape(t: String) -> String:
+	return t.replace("[", "[lb]")
 
 
 func prompt(text: String) -> void:
