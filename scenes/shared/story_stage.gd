@@ -568,8 +568,9 @@ func _mini_panel(hint: String) -> Dictionary:
 	_mini = CanvasLayer.new()
 	_mini.layer = 12
 	add_child(_mini)
+	# Centered near the top of the 960x540 screen. Anchors are left at the
+	# top-left on purpose: a center anchor plus this position pushed it off screen.
 	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	root.position = Vector2(480 - 170, 70)
 	_mini.add_child(root)
 	var bg := ColorRect.new()
